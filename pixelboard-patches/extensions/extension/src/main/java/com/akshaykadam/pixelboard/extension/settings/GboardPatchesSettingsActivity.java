@@ -5188,9 +5188,10 @@ public final class GboardPatchesSettingsActivity extends Activity
         GboardM3Helper.Palette m3Pal = m3Palette != null ? m3Palette : GboardM3Helper.Palette.forContext(this);
         switchView.setTrackDrawable(GboardM3Helper.createLiquidGlassSwitchTrackDrawable(this, m3Pal));
         switchView.setThumbDrawable(GboardM3Helper.createLiquidGlassSwitchThumbDrawable(this, m3Pal, false));
-        switchView.setSwitchMinWidth(dp(54));
+        switchView.setSwitchMinWidth(dp(58));
         switchView.setThumbTextPadding(0);
         switchView.setShowText(false);
+        GboardM3Helper.attachGlisseSwitchTouchPhysics(switchView);
     }
 
     private final class Material3SwitchTrackDrawable extends Drawable {
