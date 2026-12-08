@@ -5689,13 +5689,17 @@ public final class GboardPatchesSettingsActivity extends Activity
         if (previewSpec == null) {
             return null;
         }
+        final boolean liquidGlass = GboardM3Helper.isLiquidGlassUiEnabled(this);
         TextView previewButton = new TextView(this);
         previewButton.setText(text(R.string.gboard_patches_preview_label));
-        previewButton.setTextColor(palette.accent);
+        previewButton.setTextColor(liquidGlass ? palette.textPrimary : palette.accent);
         previewButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
         previewButton.setTypeface(Typeface.DEFAULT_BOLD);
-        previewButton.setPadding(dp(10), dp(6), dp(10), dp(6));
-        previewButton.setBackground(buildChipDrawable(palette.infoContainer, palette.surfaceStroke));
+        previewButton.setPadding(dp(liquidGlass ? 12 : 10), dp(6), dp(liquidGlass ? 12 : 10), dp(6));
+        previewButton.setBackground(liquidGlass
+                ? GboardM3Helper.createLiquidGlassPillButtonDrawable(
+                        this, m3Palette != null ? m3Palette : GboardM3Helper.Palette.forContext(this))
+                : buildChipDrawable(palette.infoContainer, palette.surfaceStroke));
         previewButton.setOnClickListener(view ->
                 runSafely("show row preview", () -> showPreviewDialog(previewSpec)));
         previewButton.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -5781,9 +5785,13 @@ public final class GboardPatchesSettingsActivity extends Activity
         if (dialog == null) {
             return;
         }
+        final boolean liquidGlass = GboardM3Helper.isLiquidGlassUiEnabled(this);
+        final GboardM3Helper.Palette resolvedPalette = m3Palette != null
+                ? m3Palette : GboardM3Helper.Palette.forContext(this);
         if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawable(
-                    buildCardDrawable(palette.surfaceAlt, palette.surfaceStroke, dp(28)));
+            dialog.getWindow().setBackgroundDrawable(liquidGlass
+                    ? GboardM3Helper.createLiquidGlassCardDrawable(this, resolvedPalette, 28, true)
+                    : buildCardDrawable(palette.surfaceAlt, palette.surfaceStroke, dp(28)));
         }
         if (dialog.getListView() != null) {
             ListView listView = dialog.getListView();
@@ -5837,16 +5845,18 @@ public final class GboardPatchesSettingsActivity extends Activity
         } catch (Throwable ignored) {
         }
         TextView positiveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
-        if (positiveButton != null) {
-            positiveButton.setTextColor(palette.accent);
-        }
         TextView negativeButton = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
-        if (negativeButton != null) {
-            negativeButton.setTextColor(palette.accent);
-        }
         TextView neutralButton = dialog.getButton(AlertDialog.BUTTON_NEUTRAL);
-        if (neutralButton != null) {
-            neutralButton.setTextColor(palette.accent);
+        for (TextView dlgBtn : new TextView[] { positiveButton, negativeButton, neutralButton }) {
+            if (dlgBtn == null) continue;
+            if (liquidGlass) {
+                dlgBtn.setAllCaps(false);
+                dlgBtn.setTextColor(palette.textPrimary);
+                dlgBtn.setPadding(dp(16), dp(8), dp(16), dp(8));
+                dlgBtn.setBackground(GboardM3Helper.createLiquidGlassPillButtonDrawable(this, resolvedPalette));
+            } else {
+                dlgBtn.setTextColor(palette.accent);
+            }
         }
     }
 

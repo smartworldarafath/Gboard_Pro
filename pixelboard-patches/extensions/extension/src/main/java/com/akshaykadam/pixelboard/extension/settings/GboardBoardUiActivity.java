@@ -185,11 +185,15 @@ public class GboardBoardUiActivity extends Activity {
     }
 
     private View buildGitHubButton() {
+        final boolean liquidGlass = GboardM3Helper.isLiquidGlassUiEnabled(this);
         LinearLayout button = new LinearLayout(this);
         button.setOrientation(LinearLayout.HORIZONTAL);
         button.setGravity(Gravity.CENTER);
-        button.setBackground(GboardM3Helper.createClickableCardDrawable(
-                palette.accent, Color.TRANSPARENT, palette.ripple, GboardM3Helper.dp(this, 22)));
+        button.setBackground(liquidGlass
+                ? GboardM3Helper.createLiquidGlassPillButtonDrawable(this, GboardM3Helper.Palette.forContext(this))
+                : GboardM3Helper.createClickableCardDrawable(
+                        palette.accent, Color.TRANSPARENT, palette.ripple, GboardM3Helper.dp(this, 22)));
+        button.setElevation(liquidGlass ? GboardM3Helper.dpF(this, 2f) : 0f);
         button.setPadding(GboardM3Helper.dp(this, 20), GboardM3Helper.dp(this, 14),
                 GboardM3Helper.dp(this, 20), GboardM3Helper.dp(this, 14));
 
@@ -202,7 +206,9 @@ public class GboardBoardUiActivity extends Activity {
         label.setText("Follow Development on GitHub");
         label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
         label.setTypeface(Typeface.DEFAULT_BOLD);
-        label.setTextColor(palette.isNight ? 0xFF00325B : 0xFFFFFFFF);
+        label.setTextColor(liquidGlass
+                ? palette.textPrimary
+                : (palette.isNight ? 0xFF00325B : 0xFFFFFFFF));
         button.addView(label);
 
         button.setOnClickListener(new View.OnClickListener() {

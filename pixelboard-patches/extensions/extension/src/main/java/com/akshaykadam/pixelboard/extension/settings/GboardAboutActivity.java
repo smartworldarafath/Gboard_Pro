@@ -345,11 +345,15 @@ public class GboardAboutActivity extends Activity {
     }
 
     private View buildSocialButton(final String name, final String url, int bgColor, int textColor) {
+        final boolean liquidGlass = GboardM3Helper.isLiquidGlassUiEnabled(this);
         LinearLayout btn = new LinearLayout(this);
         btn.setOrientation(LinearLayout.HORIZONTAL);
         btn.setGravity(Gravity.CENTER);
-        btn.setBackground(GboardM3Helper.createClickableCardDrawable(
-                bgColor, palette.surfaceStroke, palette.ripple, GboardM3Helper.dp(this, 16)));
+        btn.setBackground(liquidGlass
+                ? GboardM3Helper.createLiquidGlassPillButtonDrawable(this, GboardM3Helper.Palette.forContext(this))
+                : GboardM3Helper.createClickableCardDrawable(
+                        bgColor, palette.surfaceStroke, palette.ripple, GboardM3Helper.dp(this, 16)));
+        btn.setElevation(liquidGlass ? GboardM3Helper.dpF(this, 2f) : 0f);
         btn.setPadding(GboardM3Helper.dp(this, 16), GboardM3Helper.dp(this, 12),
                 GboardM3Helper.dp(this, 16), GboardM3Helper.dp(this, 12));
 
@@ -357,7 +361,7 @@ public class GboardAboutActivity extends Activity {
         text.setText(name);
         text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
         text.setTypeface(Typeface.DEFAULT_BOLD);
-        text.setTextColor(textColor);
+        text.setTextColor(liquidGlass ? palette.textPrimary : textColor);
         btn.addView(text);
 
         btn.setOnClickListener(new View.OnClickListener() {

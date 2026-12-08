@@ -284,11 +284,15 @@ public class GboardAppUpdatesActivity extends Activity {
     }
 
     private View buildActionButton() {
+        final boolean liquidGlass = GboardM3Helper.isLiquidGlassUiEnabled(this);
         actionButton = new LinearLayout(this);
         actionButton.setOrientation(LinearLayout.HORIZONTAL);
         actionButton.setGravity(Gravity.CENTER);
-        actionButton.setBackground(GboardM3Helper.createClickableCardDrawable(
-                palette.accent, Color.TRANSPARENT, palette.ripple, GboardM3Helper.dp(this, 22)));
+        actionButton.setBackground(liquidGlass
+                ? GboardM3Helper.createLiquidGlassPillButtonDrawable(this, GboardM3Helper.Palette.forContext(this))
+                : GboardM3Helper.createClickableCardDrawable(
+                        palette.accent, Color.TRANSPARENT, palette.ripple, GboardM3Helper.dp(this, 22)));
+        actionButton.setElevation(liquidGlass ? GboardM3Helper.dpF(this, 2f) : 0f);
         actionButton.setPadding(GboardM3Helper.dp(this, 20), GboardM3Helper.dp(this, 15),
                 GboardM3Helper.dp(this, 20), GboardM3Helper.dp(this, 15));
 
@@ -301,7 +305,9 @@ public class GboardAppUpdatesActivity extends Activity {
         actionButtonLabel.setText("Check for updates");
         actionButtonLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
         actionButtonLabel.setTypeface(Typeface.DEFAULT_BOLD);
-        actionButtonLabel.setTextColor(palette.isNight ? 0xFF00325B : 0xFFFFFFFF);
+        actionButtonLabel.setTextColor(liquidGlass
+                ? palette.textPrimary
+                : (palette.isNight ? 0xFF00325B : 0xFFFFFFFF));
         actionButton.addView(actionButtonLabel);
 
         actionButton.setOnClickListener(new View.OnClickListener() {

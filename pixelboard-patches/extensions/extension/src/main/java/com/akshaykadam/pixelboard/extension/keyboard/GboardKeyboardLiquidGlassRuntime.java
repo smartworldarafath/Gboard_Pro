@@ -3,10 +3,12 @@ package com.akshaykadam.pixelboard.extension.keyboard;
 import android.app.Dialog;
 import android.content.Context;
 import android.content.ContextWrapper;
+import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.ColorFilter;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
@@ -24,8 +26,10 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.inputmethodservice.InputMethodService;
 import android.os.Build;
+import android.preference.PreferenceManager;
 import android.text.TextUtils;
 import android.util.LruCache;
 import android.util.TypedValue;
@@ -38,6 +42,9 @@ import android.widget.ImageView;
 import android.widget.TextView;
 
 import com.akshaykadam.pixelboard.extension.settings.GboardM3Helper;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -99,7 +106,10 @@ public final class GboardKeyboardLiquidGlassRuntime {
     private static final Map<ImageView, Drawable> sSavedOriginalImageDrawables = new WeakHashMap<ImageView, Drawable>();
     private static final Map<TextView, ColorStateList> sSavedOriginalTextColors = new WeakHashMap<TextView, ColorStateList>();
     private static final Map<Window, Integer> sSavedOriginalNavBarColors = new WeakHashMap<Window, Integer>();
+    private static final Map<Window, Integer> sLastAppliedNavBarColors = new WeakHashMap<Window, Integer>();
     private static final Map<View, Integer> sSampledGboardThemeColors = new WeakHashMap<View, Integer>();
+    private static final Map<View, String> sSampledThemeSpecKeys = new WeakHashMap<View, String>();
+    private static final int ID_BOTTOM_BORDER_STRIP = 0x7f0b05c7;
     private static final Map<View, Boolean> sModifiedInkViews = new WeakHashMap<View, Boolean>();
     private static final Map<View, Integer> sModifiedInkColors = new WeakHashMap<View, Integer>();
     private static final Map<View, Boolean> sModifiedTextViews = new WeakHashMap<View, Boolean>();
@@ -145,8 +155,18 @@ public final class GboardKeyboardLiquidGlassRuntime {
         return ctx != null && GboardM3Helper.isLiquidGlassUiEnabled(ctx);
     }
 
+    private static final class LiquidGlassBackdropColorDrawable extends ColorDrawable {
+        final String tag;
+
+        LiquidGlassBackdropColorDrawable(int color, String tag) {
+            super(color);
+            this.tag = tag;
+        }
+    }
+
     private static boolean isLiquidGlassDrawable(Drawable d) {
-        return d instanceof LiquidGlassKeycapDrawable
+        return d instanceof LiquidGlassBackdropColorDrawable
+                || d instanceof LiquidGlassKeycapDrawable
                 || d instanceof LiquidGlassOrbRoleDrawable
                 || d instanceof LiquidGlassAccessPointPillDrawable
                 || d instanceof LiquidGlassCapsuleDrawable
@@ -158,11 +178,16 @@ public final class GboardKeyboardLiquidGlassRuntime {
 
     private static void saveOriginalBackgroundOnce(View v) {
         if (v == null) return;
+        Drawable cur = v.getBackground();
         if (!sSavedOriginalBackgrounds.containsKey(v)) {
-            Drawable cur = v.getBackground();
             if (!isLiquidGlassDrawable(cur)) {
                 sSavedOriginalBackgrounds.put(v, cur);
             }
+        } else if (cur != null && !isLiquidGlassDrawable(cur)) {
+            // Gboard replaced this view's background (e.g., new theme applied): refresh snapshot and invalidate cache.
+            sSavedOriginalBackgrounds.put(v, cur);
+            sSampledGboardThemeColors.clear();
+            sSampledThemeSpecKeys.clear();
         }
         if (!sSavedOriginalBackgroundTints.containsKey(v)) {
             sSavedOriginalBackgroundTints.put(v, v.getBackgroundTintList());
@@ -189,10 +214,13 @@ public final class GboardKeyboardLiquidGlassRuntime {
     private static void restoreKeyboardAndAncestors(View kbView) {
         if (kbView == null) return;
         Window imsWin = findImsWindow(kbView.getContext());
-        if (imsWin != null && sSavedOriginalNavBarColors.containsKey(imsWin)) {
-            Integer origNav = sSavedOriginalNavBarColors.remove(imsWin);
-            if (origNav != null) {
-                imsWin.setNavigationBarColor(origNav);
+        if (imsWin != null) {
+            sLastAppliedNavBarColors.remove(imsWin);
+            if (sSavedOriginalNavBarColors.containsKey(imsWin)) {
+                Integer origNav = sSavedOriginalNavBarColors.remove(imsWin);
+                if (origNav != null) {
+                    imsWin.setNavigationBarColor(origNav);
+                }
             }
         }
         View root = kbView.getRootView();
@@ -288,10 +316,10 @@ public final class GboardKeyboardLiquidGlassRuntime {
     private static void setBackgroundColorIfChanged(View v, int color) {
         if (v == null) return;
         Drawable bg = v.getBackground();
-        if (bg instanceof ColorDrawable cd && cd.getColor() == color) {
+        if (bg instanceof LiquidGlassBackdropColorDrawable lg && lg.getColor() == color) {
             return;
         }
-        v.setBackgroundColor(color);
+        v.setBackground(new LiquidGlassBackdropColorDrawable(color, "lg_bg_" + color));
     }
 
     private static boolean tintImageViewIfChanged(ImageView iv, int color) {
@@ -365,33 +393,40 @@ public final class GboardKeyboardLiquidGlassRuntime {
             return;
         }
         GboardM3Helper.Palette palette = GboardM3Helper.Palette.forContext(view.getContext());
-        int sampledTheme = sampleUnderlyingThemeColor(view);
+        int sampledTheme = sampleUnderlyingThemeColor(view, palette);
         if (sampledTheme != 0) {
             sSampledGboardThemeColors.put(view, sampledTheme);
         }
         styleKeyboardSurface(view, palette, sampledTheme);
         styleKeyboardTree(view, palette, sampledTheme);
-        // Also style any sibling CandidatesHolder / NavigationBarFrame / InputArea strips under DecorView
+        // Also style any sibling CandidatesHolder / NavigationBarFrame / divider / InputArea strips under DecorView
         View root = view.getRootView();
         if (root instanceof ViewGroup rootVg && root != view) {
             styleDecorSiblings(rootVg, view, palette, sampledTheme);
         }
+        // If hosted inside a Dialog/BottomSheet preview (e.g. Gboard Theme preview), style Cancel/Apply dialog buttons too.
+        if (root != null && findImsWindow(view.getContext()) == null) {
+            GboardM3Helper.styleDialogTree(root, view.getContext());
+        }
     }
 
+    private static Bitmap sThemeSampleBitmap;
+    private static Canvas sThemeSampleCanvas;
+
     private static int extractDrawableColor(Drawable d) {
-        if (d == null) return 0;
+        if (d == null || isLiquidGlassDrawable(d)) return 0;
         if (d instanceof ColorDrawable cd) {
             int c = cd.getColor();
-            return android.graphics.Color.alpha(c) >= 120 ? (c | 0xFF000000) : 0;
+            return Color.alpha(c) >= 120 ? (c | 0xFF000000) : 0;
         }
         if (d instanceof GradientDrawable gd) {
             ColorStateList csl = gd.getColor();
             if (csl != null) {
                 int c = csl.getDefaultColor();
-                return android.graphics.Color.alpha(c) >= 120 ? (c | 0xFF000000) : 0;
+                if (Color.alpha(c) >= 120) return c | 0xFF000000;
             }
             int[] cols = gd.getColors();
-            if (cols != null && cols.length > 0 && android.graphics.Color.alpha(cols[0]) >= 120) {
+            if (cols != null && cols.length > 0 && Color.alpha(cols[0]) >= 120) {
                 return cols[0] | 0xFF000000;
             }
         }
@@ -401,27 +436,126 @@ public final class GboardKeyboardLiquidGlassRuntime {
                 if (c != 0) return c;
             }
         }
+        if (d instanceof StateListDrawable sld) {
+            int c = extractDrawableColor(sld.getCurrent());
+            if (c != 0) return c;
+        }
+        // Universal fallback for Gboard custom/bitmap/nine-patch theme drawables
+        try {
+            Drawable target = d.getCurrent() != null ? d.getCurrent() : d;
+            if (isLiquidGlassDrawable(target)) return 0;
+            if (sThemeSampleBitmap == null) {
+                sThemeSampleBitmap = Bitmap.createBitmap(12, 12, Bitmap.Config.ARGB_8888);
+                sThemeSampleCanvas = new Canvas(sThemeSampleBitmap);
+            }
+            Rect prevBounds = target.copyBounds();
+            sThemeSampleBitmap.eraseColor(Color.TRANSPARENT);
+            target.setBounds(0, 0, 12, 12);
+            target.draw(sThemeSampleCanvas);
+            target.setBounds(prevBounds);
+            int[] pts = new int[]{6, 6, 2, 2, 9, 2, 2, 9, 9, 9};
+            for (int i = 0; i < pts.length; i += 2) {
+                int px = sThemeSampleBitmap.getPixel(pts[i], pts[i + 1]);
+                if (Color.alpha(px) >= 120) {
+                    int opaque = px | 0xFF000000;
+                    if (isThemeColorUsable(opaque)) {
+                        return opaque;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
         return 0;
     }
 
     private static boolean isThemeColorUsable(int c) {
         if (c == 0) return false;
         int rgb = c | 0xFF000000;
-        return rgb != 0xFFECEAF5 && rgb != 0xFFFFFFFF && rgb != 0xFF000000 && rgb != 0xFF141722;
+        if (rgb == 0xFFECEAF5 || rgb == 0xFFFFFFFF || rgb == 0xFF000000 || rgb == 0xFF141722) {
+            return false;
+        }
+        int r = Color.red(rgb);
+        int g = Color.green(rgb);
+        int b = Color.blue(rgb);
+        int max = Math.max(r, Math.max(g, b));
+        int min = Math.min(r, Math.min(g, b));
+        // Accept any chromatic color or purposeful medium-tone backdrop (skip pure white/black greys)
+        return (max - min) >= 6 || (max >= 42 && max <= 220);
+    }
+
+    private static int normalizeThemeTintColor(int rawColor, boolean isNight) {
+        if (rawColor == 0) return 0;
+        float[] hsv = new float[3];
+        Color.colorToHSV(rawColor | 0xFF000000, hsv);
+        if (hsv[1] >= 0.08f) {
+            // Preserve the exact hue of the selected Gboard theme while giving it clean crystal luminosity
+            if (isNight) {
+                hsv[1] = Math.max(hsv[1], 0.36f);
+                hsv[2] = Math.max(0.42f, Math.min(0.68f, hsv[2] < 0.35f ? 0.48f : hsv[2]));
+            } else {
+                hsv[1] = Math.max(Math.min(hsv[1], 0.65f), 0.28f);
+                hsv[2] = Math.max(0.68f, Math.min(0.88f, hsv[2] < 0.55f ? 0.78f : hsv[2]));
+            }
+        }
+        return Color.HSVToColor(hsv);
+    }
+
+    private static String readActiveThemeSpec(Context ctx) {
+        if (ctx == null) return "";
+        try {
+            SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(ctx);
+            if (prefs == null) return "";
+            String direct = prefs.getString("additional_keyboard_theme", null);
+            String recent = prefs.getString("recent_theme_spec_json_array", null);
+            if (!TextUtils.isEmpty(direct)) return direct;
+            if (!TextUtils.isEmpty(recent)) {
+                JSONArray arr = new JSONArray(recent);
+                if (arr.length() > 0) {
+                    JSONObject first = arr.optJSONObject(0);
+                    if (first != null) {
+                        return first.optString("additional_keyboard_theme", "");
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return "";
+    }
+
+    private static int inferColorFromThemeSpec(String spec) {
+        if (TextUtils.isEmpty(spec)) return 0;
+        String s = spec.toLowerCase(Locale.US);
+        if (s.contains("color_green") || s.contains("green")) return 0xFF388E3C;
+        if (s.contains("color_red") || s.contains("red")) return 0xFFB73333;
+        if (s.contains("google_blue") || s.contains("color_blue") || s.contains("blue")) return 0xFF2B6CB0;
+        if (s.contains("pink") || s.contains("rose")) return 0xFFB83B74;
+        if (s.contains("purple") || s.contains("violet")) return 0xFF6B46C1;
+        if (s.contains("teal") || s.contains("cyan")) return 0xFF00897B;
+        if (s.contains("orange") || s.contains("amber")) return 0xFFD96B27;
+        if (s.contains("yellow") || s.contains("gold")) return 0xFFC59B27;
+        if (s.contains("brown")) return 0xFF795548;
+        return 0;
     }
 
     private static int sampleColorFromTree(View v) {
         if (v == null) return 0;
+        Drawable curBg = v.getBackground();
+        if (curBg != null && !isLiquidGlassDrawable(curBg)) {
+            int curC = extractDrawableColor(curBg);
+            if (isThemeColorUsable(curC)) return curC;
+        }
         int c = extractDrawableColor(sSavedOriginalBackgrounds.get(v));
-        if (isThemeColorUsable(c)) return c;
-        c = extractDrawableColor(v.getBackground());
         if (isThemeColorUsable(c)) return c;
         if (v instanceof ViewGroup vg) {
             for (int i = 0; i < vg.getChildCount(); i++) {
                 View ch = vg.getChildAt(i);
-                String cn = ch != null ? ch.getClass().getName() : "";
-                if (cn.contains("NavigationBarFrame") || cn.contains("InputArea") || cn.contains("Keyboard")
-                        || cn.contains("Candidates") || (ch != null && ch.getId() == android.R.id.navigationBarBackground)) {
+                if (ch == null) continue;
+                String cn = ch.getClass().getName();
+                int cid = ch.getId();
+                if (cid == ID_BOTTOM_BORDER_STRIP || cid == android.R.id.navigationBarBackground
+                        || cn.contains("NavigationBarFrame") || cn.contains("InputArea") || cn.contains("Keyboard")
+                        || cn.contains("Candidates") || cn.contains("FrameLayout") || cn.contains("LinearLayout")
+                        || cn.contains("InputView")) {
                     c = sampleColorFromTree(ch);
                     if (isThemeColorUsable(c)) return c;
                 }
@@ -430,30 +564,58 @@ public final class GboardKeyboardLiquidGlassRuntime {
         return 0;
     }
 
-    private static int sampleUnderlyingThemeColor(View kbView) {
+    private static int sampleUnderlyingThemeColor(View kbView, GboardM3Helper.Palette palette) {
         if (kbView == null) return 0;
+        String spec = readActiveThemeSpec(kbView.getContext());
+        String fullKey = spec + "|" + palette.isNight + "|" + palette.isAmoled;
+        String prevKey = sSampledThemeSpecKeys.get(kbView);
+        if (!fullKey.equals(prevKey)) {
+            sSampledThemeSpecKeys.put(kbView, fullKey);
+            sSampledGboardThemeColors.remove(kbView);
+        }
+
+        Window imsWin = findImsWindow(kbView.getContext());
+        if (imsWin != null) {
+            int curNav = imsWin.getNavigationBarColor();
+            Integer lastApplied = sLastAppliedNavBarColors.get(imsWin);
+            if (lastApplied != null && curNav != lastApplied.intValue() && Color.alpha(curNav) >= 120) {
+                sSavedOriginalNavBarColors.put(imsWin, curNav);
+                sSampledGboardThemeColors.remove(kbView);
+            }
+        }
+
         Integer cached = sSampledGboardThemeColors.get(kbView);
         if (cached != null && isThemeColorUsable(cached)) return cached;
 
-        int c = sampleColorFromTree(kbView);
+        int rawColor = sampleColorFromTree(kbView);
         ViewParent p = kbView.getParent();
         int depth = 0;
-        while (!isThemeColorUsable(c) && p instanceof View pv && depth < 6) {
-            c = sampleColorFromTree(pv);
+        while (!isThemeColorUsable(rawColor) && p instanceof View pv && depth < 10) {
+            rawColor = sampleColorFromTree(pv);
             p = pv.getParent();
             depth++;
         }
-        if (!isThemeColorUsable(c)) {
-            Window imsWin = findImsWindow(kbView.getContext());
-            if (imsWin != null) {
-                Integer origNav = sSavedOriginalNavBarColors.get(imsWin);
-                int navC = origNav != null ? origNav : imsWin.getNavigationBarColor();
-                if (android.graphics.Color.alpha(navC) >= 120 && isThemeColorUsable(navC)) {
-                    c = navC | 0xFF000000;
-                }
+        if (!isThemeColorUsable(rawColor)) {
+            View root = kbView.getRootView();
+            if (root != null) {
+                rawColor = sampleColorFromTree(root);
             }
         }
-        return isThemeColorUsable(c) ? c : 0;
+        if (!isThemeColorUsable(rawColor) && imsWin != null) {
+            Integer origNav = sSavedOriginalNavBarColors.get(imsWin);
+            int navC = origNav != null ? origNav : imsWin.getNavigationBarColor();
+            if (Color.alpha(navC) >= 120 && isThemeColorUsable(navC)) {
+                rawColor = navC | 0xFF000000;
+            }
+        }
+        if (!isThemeColorUsable(rawColor)) {
+            rawColor = inferColorFromThemeSpec(spec);
+        }
+        if (!isThemeColorUsable(rawColor)) {
+            return 0;
+        }
+        int normalized = normalizeThemeTintColor(rawColor, palette.isNight);
+        return normalized != 0 ? normalized : rawColor;
     }
 
     private static int computeGlassBackdropColor(GboardM3Helper.Palette palette, int sampledTheme) {
@@ -468,15 +630,20 @@ public final class GboardKeyboardLiquidGlassRuntime {
         if (sampledTheme == 0 || palette.isAmoled) {
             return base;
         }
-        float mix = palette.isNight ? 0.28f : 0.22f;
+        float mix = palette.isNight ? 0.34f : 0.25f;
         return GboardM3Helper.blendColor(base, sampledTheme, mix);
+    }
+
+    private static boolean isLightColor(int color) {
+        float lum = (0.299f * Color.red(color) + 0.587f * Color.green(color) + 0.114f * Color.blue(color)) / 255f;
+        return lum > 0.55f;
     }
 
     private static void styleNavigationBarFrame(View navFrame, GboardM3Helper.Palette palette, int targetColor) {
         if (navFrame == null) return;
         saveOriginalBackgroundOnce(navFrame);
         setBackgroundColorIfChanged(navFrame, targetColor);
-        int ink = palette.isNight ? 0xFFF2F4FF : 0xFF141828;
+        int ink = isLightColor(targetColor) ? 0xFF141828 : 0xFFF2F4FF;
         if (navFrame instanceof ViewGroup vg) {
             for (int i = 0; i < vg.getChildCount(); i++) {
                 View c = vg.getChildAt(i);
@@ -491,17 +658,48 @@ public final class GboardKeyboardLiquidGlassRuntime {
 
     private static void styleDecorSiblings(ViewGroup rootVg, View kbView, GboardM3Helper.Palette palette, int sampledTheme) {
         int targetColor = computeGlassBackdropColor(palette, sampledTheme);
+        styleDecorSiblingsRecursive(rootVg, kbView, palette, sampledTheme, targetColor);
+    }
+
+    private static void styleDecorSiblingsRecursive(ViewGroup rootVg, View kbView, GboardM3Helper.Palette palette,
+                                                    int sampledTheme, int targetColor) {
+        Context ctx = kbView.getContext();
+        int maxThinHeight = dp(ctx, 28);
         for (int i = 0; i < rootVg.getChildCount(); i++) {
             View child = rootVg.getChildAt(i);
             if (child == null || child == kbView) continue;
             String cn = child.getClass().getName();
             int cid = child.getId();
+            if (cn.endsWith("SoftKeyboardView") || cid == ID_ACCESS_POINTS_PANEL_V2 || cn.contains("AccessPointsPanel")) {
+                continue;
+            }
             if (cid == android.R.id.navigationBarBackground || cn.contains("NavigationBarFrame")) {
                 styleNavigationBarFrame(child, palette, targetColor);
-            } else if (cn.contains("CandidatesHolder") || cn.contains("ProactiveSuggestions") || cn.contains("SuggestionStrip")) {
+                continue;
+            }
+            if (cn.contains("CandidatesHolder") || cn.contains("ProactiveSuggestions") || cn.contains("SuggestionStrip")) {
                 styleCandidatesStripTree(child, palette, sampledTheme);
-            } else if (child instanceof ViewGroup innerVg) {
-                styleDecorSiblings(innerVg, kbView, palette, sampledTheme);
+                continue;
+            }
+            if (cid == ID_BOTTOM_BORDER_STRIP || cn.endsWith(".gw") || cn.equals("gw")
+                    || (child.getVisibility() == View.VISIBLE && child.getHeight() > 0 && child.getHeight() <= maxThinHeight
+                    && !(child instanceof ImageView) && !(child instanceof TextView))) {
+                Drawable cBg = child.getBackground();
+                if (cBg != null || cid == ID_BOTTOM_BORDER_STRIP || cn.endsWith(".gw") || cn.equals("gw")) {
+                    saveOriginalBackgroundOnce(child);
+                    setBackgroundColorIfChanged(child, targetColor);
+                }
+            } else {
+                Drawable cBg = child.getBackground();
+                if (cBg != null && !isLiquidGlassDrawable(cBg)
+                        && (cn.contains("InputView") || cn.contains("Keyboard") || cn.contains("Shrinkable")
+                        || cn.contains("ContentFrame") || cn.contains("Holder"))) {
+                    saveOriginalBackgroundOnce(child);
+                    setBackgroundColorIfChanged(child, targetColor);
+                }
+            }
+            if (child instanceof ViewGroup innerVg) {
+                styleDecorSiblingsRecursive(innerVg, kbView, palette, sampledTheme, targetColor);
             }
         }
     }
@@ -517,45 +715,51 @@ public final class GboardKeyboardLiquidGlassRuntime {
         // Harmonize IME Window navigationBarColor & NavigationBarFrame so bottom strip matches seamlessly
         Window imsWin = findImsWindow(kbView.getContext());
         if (imsWin != null) {
+            int curNav = imsWin.getNavigationBarColor();
+            Integer lastApplied = sLastAppliedNavBarColors.get(imsWin);
             if (!sSavedOriginalNavBarColors.containsKey(imsWin)) {
-                sSavedOriginalNavBarColors.put(imsWin, imsWin.getNavigationBarColor());
+                sSavedOriginalNavBarColors.put(imsWin, curNav);
+            } else if (lastApplied != null && curNav != lastApplied.intValue() && Color.alpha(curNav) >= 120) {
+                sSavedOriginalNavBarColors.put(imsWin, curNav);
             }
-            if (imsWin.getNavigationBarColor() != targetColor) {
+            sLastAppliedNavBarColors.put(imsWin, targetColor);
+            if (curNav != targetColor) {
                 imsWin.setNavigationBarColor(targetColor);
             }
         }
 
+        View prevChild = kbView;
         ViewParent p = kbView.getParent();
         int depth = 0;
-        while (p instanceof View pv && depth < 6) {
+        while (p instanceof View pv && depth < 10) {
             String pcn = pv.getClass().getName();
-            if (pcn.contains("InputView") || pcn.contains("Keyboard") || pcn.contains("Holder")
-                    || pcn.contains("InputArea") || pcn.contains("ContentFrame") || depth <= 1) {
-                Drawable origBg = pv.getBackground();
-                if (origBg instanceof ColorDrawable || origBg instanceof GradientDrawable
-                        || origBg instanceof LayerDrawable || sSavedOriginalBackgrounds.containsKey(pv)) {
-                    saveOriginalBackgroundOnce(pv);
-                    setBackgroundColorIfChanged(pv, targetColor);
-                }
-                if (pv instanceof ViewGroup pvg) {
-                    for (int i = 0; i < pvg.getChildCount(); i++) {
-                        View sib = pvg.getChildAt(i);
-                        if (sib == null || sib == kbView) continue;
-                        String scn = sib.getClass().getName();
-                        if (scn.contains("NavigationBarFrame") || sib.getId() == android.R.id.navigationBarBackground) {
-                            styleNavigationBarFrame(sib, palette, targetColor);
-                        } else if (sib.getVisibility() == View.VISIBLE
-                                && sib.getHeight() > 0 && sib.getHeight() <= dp(kbView.getContext(), 96)) {
-                            Drawable sibBg = sib.getBackground();
-                            if (sibBg instanceof ColorDrawable || sibBg instanceof GradientDrawable
-                                    || sibBg instanceof LayerDrawable || sSavedOriginalBackgrounds.containsKey(sib)) {
-                                saveOriginalBackgroundOnce(sib);
-                                setBackgroundColorIfChanged(sib, targetColor);
-                            }
+            if ("com.android.internal.policy.DecorView".equals(pcn) || pcn.endsWith("DecorView")) {
+                break;
+            }
+            Drawable origBg = pv.getBackground();
+            if (origBg != null || sSavedOriginalBackgrounds.containsKey(pv)) {
+                saveOriginalBackgroundOnce(pv);
+                setBackgroundColorIfChanged(pv, targetColor);
+            }
+            if (pv instanceof ViewGroup pvg) {
+                for (int i = 0; i < pvg.getChildCount(); i++) {
+                    View sib = pvg.getChildAt(i);
+                    if (sib == null || sib == kbView || sib == prevChild) continue;
+                    String scn = sib.getClass().getName();
+                    if (scn.contains("NavigationBarFrame") || sib.getId() == android.R.id.navigationBarBackground) {
+                        styleNavigationBarFrame(sib, palette, targetColor);
+                    } else if (sib.getId() == ID_BOTTOM_BORDER_STRIP
+                            || (sib.getVisibility() == View.VISIBLE && sib.getHeight() > 0 && sib.getHeight() <= dp(kbView.getContext(), 96)
+                            && !(sib instanceof ViewGroup && scn.contains("KeyboardViewHolder")))) {
+                        Drawable sibBg = sib.getBackground();
+                        if (sibBg != null || sSavedOriginalBackgrounds.containsKey(sib) || sib.getId() == ID_BOTTOM_BORDER_STRIP) {
+                            saveOriginalBackgroundOnce(sib);
+                            setBackgroundColorIfChanged(sib, targetColor);
                         }
                     }
                 }
             }
+            prevChild = pv;
             p = pv.getParent();
             depth++;
         }
@@ -655,13 +859,14 @@ public final class GboardKeyboardLiquidGlassRuntime {
     private static void styleCandidatesStripTree(View view, GboardM3Helper.Palette palette, int sampledTheme) {
         if (view == null) return;
         String cn = view.getClass().getName();
+        int stripBg = computeGlassBackdropColor(palette, sampledTheme);
         if (cn.contains("CandidatesHolder") || cn.contains("ProactiveSuggestions") || cn.contains("SuggestionStrip")) {
-            if (view.getBackground() instanceof ColorDrawable) {
+            if (view.getBackground() != null) {
                 saveOriginalBackgroundOnce(view);
-                setBackgroundColorIfChanged(view, computeGlassBackdropColor(palette, sampledTheme));
+                setBackgroundColorIfChanged(view, stripBg);
             }
         }
-        int primaryInk = palette.isNight ? 0xFFF2F4FF : 0xFF141828;
+        int primaryInk = isLightColor(stripBg) ? 0xFF141828 : 0xFFF2F4FF;
         if (view instanceof TextView tv) {
             setTextColorIfChanged(tv, primaryInk);
         } else if (view instanceof ImageView iv && iv.getDrawable() != null) {
@@ -898,7 +1103,22 @@ public final class GboardKeyboardLiquidGlassRuntime {
     }
 
     private static void styleSoftKeyViewInternal(View keyView, GboardM3Helper.Palette palette) {
-        styleSoftKeyViewInternal(keyView, palette, 0);
+        int sampled = 0;
+        ViewParent p = keyView != null ? keyView.getParent() : null;
+        int depth = 0;
+        while (p instanceof View pv && depth < 6) {
+            Integer cached = sSampledGboardThemeColors.get(pv);
+            if (cached != null && cached.intValue() != 0) {
+                sampled = cached.intValue();
+                break;
+            }
+            p = pv.getParent();
+            depth++;
+        }
+        if (sampled == 0 && keyView != null) {
+            sampled = sampleUnderlyingThemeColor(keyView, palette);
+        }
+        styleSoftKeyViewInternal(keyView, palette, sampled);
     }
 
     private static void styleSoftKeyViewInternal(View keyView, GboardM3Helper.Palette palette, int sampledTheme) {
@@ -1370,9 +1590,8 @@ public final class GboardKeyboardLiquidGlassRuntime {
         if (vid == ID_ACCESS_POINTS_PANEL_V2 || cn.endsWith("AccessPointsPanelV2")
                 || cn.endsWith("AccessPointsPanel")) {
             saveOriginalBackgroundOnce(view);
-            int panelColor = palette.isAmoled ? 0xFF000000
-                    : (palette.isNight ? GboardM3Helper.blendColor(0xFF141722, palette.windowBackground, 0.55f)
-                    : 0xFFECEAF5);
+            int sampledTheme = sampleUnderlyingThemeColor(view, palette);
+            int panelColor = computeGlassBackdropColor(palette, sampledTheme);
             setBackgroundColorIfChanged(view, panelColor);
             if (view instanceof ViewGroup vg) {
                 ensureUnclipped(vg);
@@ -1955,11 +2174,11 @@ public final class GboardKeyboardLiquidGlassRuntime {
                 bodyColors = new int[]{top, mid, bot};
             }
             if (sampledTheme != 0 && !palette.isAmoled) {
-                float tintMix = isFunctional ? (palette.isNight ? 0.28f : 0.22f) : (palette.isNight ? 0.18f : 0.13f);
+                float tintMix = isFunctional ? (palette.isNight ? 0.34f : 0.25f) : (palette.isNight ? 0.22f : 0.16f);
                 bodyColors = new int[]{
                         GboardM3Helper.blendColor(bodyColors[0], sampledTheme, tintMix),
                         GboardM3Helper.blendColor(bodyColors[1], sampledTheme, tintMix),
-                        GboardM3Helper.blendColor(bodyColors[2], sampledTheme, tintMix * 0.85f)
+                        GboardM3Helper.blendColor(bodyColors[2], sampledTheme, tintMix * 0.88f)
                 };
             }
             if (pressed) {

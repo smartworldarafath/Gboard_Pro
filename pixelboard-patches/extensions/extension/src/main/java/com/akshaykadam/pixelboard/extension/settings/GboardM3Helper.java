@@ -2231,6 +2231,105 @@ public final class GboardM3Helper {
         }
     }
 
+    /**
+     * Styles buttons and switches inside non-Activity dialogs / bottom sheets (such as the Gboard Theme
+     * preview sheet Cancel / Apply action buttons) in Liquid Glass UI without altering dialog sheet layout.
+     */
+    public static void styleDialogTree(final View root, final Context ctx) {
+        if (root == null || ctx == null || !isLiquidGlassUiEnabled(ctx)) return;
+        styleDialogTreeInternal(root, ctx, Palette.forContext(ctx));
+        root.post(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    if (isLiquidGlassUiEnabled(ctx)) {
+                        styleDialogTreeInternal(root, ctx, Palette.forContext(ctx));
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+        });
+    }
+
+    private static void styleDialogTreeInternal(View view, Context ctx, Palette palette) {
+        if (view == null) return;
+        String hierarchyTag = palette.windowBackground + "_" + palette.accent + "_" + palette.isAmoled + "_true";
+        try {
+            String className = view.getClass().getName();
+            if (view instanceof Button btn && !(view instanceof CompoundButton)) {
+                String btnTag = "glisse_dlg_btn_v2_" + hierarchyTag;
+                if (!btnTag.equals(sStyledViews.get(view))) {
+                    sStyledViews.put(view, btnTag);
+                    view.setBackgroundTintList(null);
+                    try {
+                        view.getClass().getMethod("setSupportBackgroundTintList", ColorStateList.class).invoke(view, (Object) null);
+                    } catch (Throwable ignored) {}
+                    try {
+                        view.getClass().getMethod("setStrokeWidth", int.class).invoke(view, 0);
+                        view.getClass().getMethod("setCornerRadius", int.class).invoke(view, dp(ctx, 999));
+                    } catch (Throwable ignored) {}
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                        view.setStateListAnimator(null);
+                        view.setElevation(0f);
+                    }
+                    CharSequence text = btn.getText();
+                    boolean isIconOnly = (text == null || text.length() == 0);
+                    Drawable bg = isIconOnly
+                            ? createLiquidGlassOrbWithRipple(ctx, palette)
+                            : createLiquidGlassPillButtonDrawable(ctx, palette);
+                    btn.setBackgroundDrawable(bg);
+                    if (!isIconOnly) {
+                        btn.setAllCaps(false);
+                        btn.setTextColor(palette.textPrimary);
+                    } else {
+                        try {
+                            view.getClass().getMethod("setIconTint", ColorStateList.class)
+                                    .invoke(view, ColorStateList.valueOf(palette.textPrimary));
+                        } catch (Throwable ignored) {}
+                    }
+                    btn.invalidate();
+                }
+            } else if (view instanceof Switch) {
+                String tag = "glisse_switch_v5_" + hierarchyTag;
+                if (!tag.equals(sStyledViews.get(view))) {
+                    sStyledViews.put(view, tag);
+                    Switch sw = (Switch) view;
+                    sw.setThumbTintList(null);
+                    sw.setTrackTintList(null);
+                    sw.setSwitchMinWidth(dp(ctx, 58));
+                    sw.setThumbTextPadding(0);
+                    sw.setTrackDrawable(createLiquidGlassSwitchTrackDrawable(ctx, palette));
+                    sw.setThumbDrawable(createLiquidGlassSwitchThumbDrawable(ctx, palette, false));
+                    attachGlisseSwitchTouchPhysics(sw);
+                }
+            } else if (className.contains("SwitchCompat") || className.contains("MaterialSwitch")) {
+                String tag = "glisse_switchcompat_v5_" + hierarchyTag;
+                if (!tag.equals(sStyledViews.get(view))) {
+                    sStyledViews.put(view, tag);
+                    Drawable track = createLiquidGlassSwitchTrackDrawable(ctx, palette);
+                    Drawable thumb = createLiquidGlassSwitchThumbDrawable(ctx, palette, false);
+                    track.setCallback(view);
+                    thumb.setCallback(view);
+                    try {
+                        view.getClass().getMethod("setSwitchMinWidth", int.class).invoke(view, dp(ctx, 58));
+                        view.getClass().getMethod("setThumbTextPadding", int.class).invoke(view, 0);
+                        view.getClass().getMethod("setTrackTintList", ColorStateList.class).invoke(view, (Object) null);
+                        view.getClass().getMethod("setThumbTintList", ColorStateList.class).invoke(view, (Object) null);
+                        view.getClass().getMethod("setTrackDrawable", Drawable.class).invoke(view, track);
+                        view.getClass().getMethod("setThumbDrawable", Drawable.class).invoke(view, thumb);
+                    } catch (Throwable ignored) {}
+                    attachGlisseSwitchTouchPhysics(view);
+                }
+            }
+            if (view instanceof ViewGroup vg) {
+                for (int i = 0; i < vg.getChildCount(); i++) {
+                    styleDialogTreeInternal(vg.getChildAt(i), ctx, palette);
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
     private static void setPaintFieldColor(Class<?> cls, Object target, String fieldName, int color) {
         try {
             java.lang.reflect.Field f = cls.getDeclaredField(fieldName);

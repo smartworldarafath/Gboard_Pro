@@ -844,11 +844,17 @@ public final class GboardBetaProgramFeature implements GboardPatchesSettingsCont
             btn.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
             btn.setClickable(true);
             btn.setFocusable(true);
-            btn.setTextColor(palette.accent);
-            btn.setBackground(GboardM3Helper.createClickableCardDrawable(
-                    palette.surfaceAlt, palette.surfaceStroke, palette.ripple,
-                    GboardM3Helper.dp(ctx, liquidGlass ? 999 : 12)));
-            btn.setElevation(0f);
+            if (liquidGlass) {
+                btn.setTextColor(palette.textPrimary);
+                btn.setBackground(GboardM3Helper.createLiquidGlassPillButtonDrawable(ctx, palette));
+                btn.setElevation(GboardM3Helper.dpF(ctx, 2f));
+            } else {
+                btn.setTextColor(palette.accent);
+                btn.setBackground(GboardM3Helper.createClickableCardDrawable(
+                        palette.surfaceAlt, palette.surfaceStroke, palette.ripple,
+                        GboardM3Helper.dp(ctx, 12)));
+                btn.setElevation(0f);
+            }
             return btn;
         }
 
