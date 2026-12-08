@@ -359,8 +359,8 @@ public final class PixelBoardUpdateFeature implements GboardPatchesSettingsContr
     }
 
     private static String getDefaultChangelog() {
-        return "* **3D Liquid Glass UI System**: Complete visual redesign across Settings, Theme, Preferences, Advanced Settings, About, and Updates\n"
-                + "* **AMOLED Pure Black Mode & Pro Hub**: True #000000 pure black styling across app UI and keyboard\n"
-                + "* **In-App Help & Feedback & Additional**: Direct GitHub submission form and new Additional settings section";
+        return "* **Vibration Strength on Keypress Overhaul**: Switched custom key vibration playback to official Gboard-grade PRIMITIVE_CLICK scaling via USAGE_IME_FEEDBACK with live slider-drag preview and proper key-release debounce\n"
+                + "* **Glisse 3D Liquid Glass & Switch Fixes**: Crystal Glisse icons, buttons, capsules, animated switches, light dynamic theme tinting, dark-surface seam fix, and reliable Classic Material UI switchback\n"
+                + "* **Navigation & Stability**: Fixed Pro and Additional sub-page back stack behavior";
     }
 }
