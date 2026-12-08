@@ -51,7 +51,7 @@ private fun escapeJavaString(value: String): String = decodeAndroidEscapes(value
     .replace("\n", "\\n")
 
 extension {
-    name = "extensions/pixelboard-patches.rve"
+    name = "extensions/gboardpro-patches.rve"
 }
 
 val settingsTextAuthority = layout.projectDirectory.file(
@@ -274,11 +274,11 @@ tasks.named("preBuild") {
 tasks.named("syncExtension") {
     doLast {
         val extensionDex = layout.buildDirectory.asFileTree.matching {
-            include("**/extensions/pixelboard-patches.rve")
-        }.singleOrNull() ?: throw GradleException("PixelBoard extension dex was not generated")
+            include("**/extensions/gboardpro-patches.rve")
+        }.singleOrNull() ?: throw GradleException("Gboard Pro extension dex was not generated")
         val dexText = String(extensionDex.readBytes(), StandardCharsets.ISO_8859_1)
         check(!dexText.contains("Lcom/android/tools/r8/RecordTag;")) {
-            "PixelBoard extension dex contains record classes without the required D8 global synthetic"
+            "Gboard Pro extension dex contains record classes without the required D8 global synthetic"
         }
     }
 }

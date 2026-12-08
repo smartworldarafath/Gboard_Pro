@@ -1,4 +1,4 @@
-rootProject.name = "pixelboard-patches"
+rootProject.name = "gboardpro-patches"
 
 pluginManagement {
     repositories {
