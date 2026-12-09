@@ -59,6 +59,13 @@
 
 <div align="center">
 
+
+<p align="center">
+  <a href="https://github.com/smartworldarafath/Gboard_Pro/releases"><img src="https://img.shields.io/github/downloads/smartworldarafath/Gboard_Pro/total?style=for-the-badge&logo=github&color=0ea5e9&label=Downloads" alt="Total Downloads" /></a>
+  <a href="https://hits.sh/github.com/smartworldarafath/Gboard_Pro/"><img src="https://hits.sh/github.com/smartworldarafath/Gboard_Pro.svg?style=for-the-badge&label=Visits&color=8b5cf6" alt="Total Visits" /></a>
+  <a href="https://github.com/smartworldarafath/Gboard_Pro/watchers"><img src="https://img.shields.io/github/watchers/smartworldarafath/Gboard_Pro?style=for-the-badge&logo=github&color=10b981&label=Watching" alt="Watching" /></a>
+</p>
+
 ## 📦 Download Gboard Pro APK (`v2.1.5` • Latest Stable)
 
 | Artifact | Format | Description & Usage |
