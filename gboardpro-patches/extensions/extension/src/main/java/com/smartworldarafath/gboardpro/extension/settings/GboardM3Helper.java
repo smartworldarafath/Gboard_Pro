@@ -213,10 +213,10 @@ public final class GboardM3Helper {
             }
             if (nothingUi) {
                 return new Palette(
-                        0xFF000000, // Pure OLED Black windowBackground
-                        0xFF141416, // Charcoal Nothing surface card
-                        0xFF1C1C1F, // Elevated dark pill/input
-                        0xFF2C2C30, // Crisp 1dp hairline border
+                        amoled ? 0xFF000000 : 0xFF121214, // Pure OLED Black only when AMOLED is ON; matte charcoal otherwise
+                        amoled ? 0xFF111113 : 0xFF1B1B1F, // Charcoal Nothing surface card
+                        amoled ? 0xFF1A1A1D : 0xFF25252A, // Elevated dark pill/input
+                        amoled ? 0xFF2C2C30 : 0xFF333339, // Crisp 1dp hairline border
                         0xFFFFFFFF, // Pure white primary text
                         0xFF9A9AA0, // Cool neutral secondary text
                         0xFFE82226, // Signature Nothing Red accent
@@ -224,7 +224,7 @@ public final class GboardM3Helper {
                         0xFFFFFFFF, // White on container
                         0x33E82226, // Red ripple
                         true,
-                        true
+                        amoled
                 );
             }
             if (amoled) {
@@ -362,13 +362,13 @@ public final class GboardM3Helper {
                     int neu900 = context.getColor(android.R.color.system_neutral1_900);
                     if (!liquidGlass) {
                         if (night) {
-                            int winBg = blendColor(0xFF121316, neu900, 0.55f);
-                            int surf = blendColor(0xFF1E2025, neu800, 0.55f);
-                            int surfAlt = blendColor(0xFF282B32, neu800, 0.35f);
+                            int winBg = blendColor(blendColor(0xFF111311, neu900, 0.55f), acc800, 0.08f);
+                            int surf = blendColor(blendColor(0xFF1B1F19, neu800, 0.50f), acc800, 0.16f);
+                            int surfAlt = blendColor(blendColor(0xFF252B22, neu800, 0.40f), acc800, 0.22f);
                             int txtPri = blendColor(0xFFE5E4E9, neu50, 0.55f);
                             int txtSec = blendColor(0xFFC4C6D0, neu100, 0.35f);
                             return new Palette(
-                                    winBg, surf, surfAlt, 0x1FFFFFFF,
+                                    winBg, surf, surfAlt, blendAlpha(acc200, 0.12f),
                                     txtPri, txtSec, acc200, acc800,
                                     neu50, blendAlpha(acc200, 0.18f), true
                             );
@@ -1713,12 +1713,12 @@ public final class GboardM3Helper {
 
                 int[][] blooms = night
                         ? new int[][]{
-                                {(int) (w * 0.76f), (int) (h * 0.14f), (int) (w * 0.72f), 0x4A2E4474},
-                                {(int) (w * 0.14f), (int) (h * 0.12f), (int) (w * 0.60f), 0x36223C54},
-                                {(int) (w * 0.62f), (int) (h * 0.42f), (int) (w * 0.76f), 0x3C60304C},
-                                {(int) (w * 0.18f), (int) (h * 0.72f), (int) (w * 0.72f), 0x342B4632},
-                                {(int) (w * 0.78f), (int) (h * 0.86f), (int) (w * 0.70f), 0x402F406A},
-                                {(int) (w * 0.48f), (int) (h * 0.62f), (int) (w * 0.62f), 0x2C3C4658}
+                                {(int) (w * 0.76f), (int) (h * 0.14f), (int) (w * 0.72f), 0x5C2E4A82},
+                                {(int) (w * 0.14f), (int) (h * 0.12f), (int) (w * 0.60f), 0x4424425E},
+                                {(int) (w * 0.62f), (int) (h * 0.42f), (int) (w * 0.76f), 0x4C6C3458},
+                                {(int) (w * 0.18f), (int) (h * 0.72f), (int) (w * 0.72f), 0x462D5036},
+                                {(int) (w * 0.78f), (int) (h * 0.86f), (int) (w * 0.70f), 0x5234487A},
+                                {(int) (w * 0.48f), (int) (h * 0.62f), (int) (w * 0.62f), 0x3A444E64}
                         }
                         : new int[][]{
                                 {(int) (w * 0.82f), (int) (h * 0.14f), (int) (w * 0.68f), 0x44C8DCFF},
@@ -1763,7 +1763,7 @@ public final class GboardM3Helper {
                 rect.set(b.left + sw * 0.5f, b.top + sw * 0.5f, b.right - sw * 0.5f, b.bottom - sw * 0.5f);
 
                 int[] fills = night
-                        ? new int[]{0x26FFFFFF, 0x16FFFFFF, 0x1EFFFFFF}
+                        ? new int[]{0x20FFFFFF, 0x10FFFFFF, 0x16FFFFFF}
                         : new int[]{0xAEFFFFFF, 0x86FFFFFF, 0x9CFFFFFF};
                 fillPaint.setStyle(Paint.Style.FILL);
                 fillPaint.setShader(new LinearGradient(
@@ -1772,7 +1772,7 @@ public final class GboardM3Helper {
                 canvas.drawRoundRect(rect, r, r, fillPaint);
 
                 int[] rims = night
-                        ? new int[]{0x58FFFFFF, 0x1EFFFFFF, 0x44FFFFFF}
+                        ? new int[]{0x46FFFFFF, 0x1CFFFFFF, 0x36FFFFFF}
                         : new int[]{0xE8FFFFFF, 0x58FFFFFF, 0xC8FFFFFF};
                 rimPaint.setStyle(Paint.Style.STROKE);
                 rimPaint.setStrokeWidth(sw);
@@ -1894,7 +1894,7 @@ public final class GboardM3Helper {
             public void draw(Canvas canvas) {
                 Rect bounds = getBounds();
                 if (bounds.width() <= 0 || bounds.height() <= 0) return;
-                float sw = dpF(context, 1.25f);
+                float sw = dpF(context, 1.0f);
                 rect.set(bounds.left + sw * 0.5f, bounds.top + sw * 0.5f,
                         bounds.right - sw * 0.5f, bounds.bottom - sw * 0.5f);
                 float radius = rect.height() * 0.5f;
@@ -1903,19 +1903,19 @@ public final class GboardM3Helper {
                     canvas.drawRoundRect(bounds.left, bounds.top, bounds.right, bounds.bottom,
                             bounds.height() * 0.5f, bounds.height() * 0.5f, fillPaint);
                     rimPaint.setStrokeWidth(sw * 0.8f);
-                    rimPaint.setColor(0x44FFFFFF);
+                    rimPaint.setColor(0x34FFFFFF);
                     canvas.drawRoundRect(rect, radius, radius, rimPaint);
                 } else {
-                    fillPaint.setColor(night ? 0x26FFFFFF : 0x58FFFFFF);
+                    fillPaint.setColor(night ? 0x44FFFFFF : 0x64FFFFFF);
                     canvas.drawRoundRect(rect, radius, radius, fillPaint);
                     rimPaint.setStrokeWidth(sw);
-                    rimPaint.setColor(night ? (isEnabled ? 0x58FFFFFF : 0x2CFFFFFF) : (isEnabled ? 0x9094A096 : 0x4594A096));
+                    rimPaint.setColor(night ? (isEnabled ? 0x34FFFFFF : 0x1CFFFFFF) : (isEnabled ? 0x6094A096 : 0x3594A096));
                     canvas.drawRoundRect(rect, radius, radius, rimPaint);
                 }
             }
 
             @Override public int getIntrinsicWidth() { return dp(context, 54); }
-            @Override public int getIntrinsicHeight() { return dp(context, 30); }
+            @Override public int getIntrinsicHeight() { return dp(context, 28); }
             @Override public void setAlpha(int alpha) { fillPaint.setAlpha(alpha); rimPaint.setAlpha(alpha); }
             @Override public void setColorFilter(ColorFilter colorFilter) {}
             @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
@@ -1927,6 +1927,7 @@ public final class GboardM3Helper {
         final int accent = palette != null ? palette.accent : 0xFF9BE800;
         return new Drawable() {
             private final Paint thumbPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final RectF pillRect = new RectF();
             private boolean isChecked = false;
             private boolean isEnabled = true;
 
@@ -1959,19 +1960,15 @@ public final class GboardM3Helper {
                 float d = context.getResources().getDisplayMetrics().density;
                 float cx = bounds.exactCenterX();
                 float cy = bounds.exactCenterY();
-                float r = isChecked ? (10.5f * d) : (8.8f * d);
-                int thumbCol;
-                if (isChecked) {
-                    thumbCol = colorLuminance(accent) > 0.62f ? 0xFF151914 : 0xFFFFFFFF;
-                } else {
-                    thumbCol = night ? 0xFFE6ECE8 : 0xFFFFFFFF;
-                }
-                thumbPaint.setColor(isEnabled ? thumbCol : blendAlpha(thumbCol, 0.55f));
-                canvas.drawCircle(cx, cy, r, thumbPaint);
+                float w = 24f * d;
+                float h = 19f * d;
+                pillRect.set(cx - w * 0.5f, cy - h * 0.5f, cx + w * 0.5f, cy + h * 0.5f);
+                thumbPaint.setColor(isEnabled ? 0xFFFFFFFF : 0x88FFFFFF);
+                canvas.drawRoundRect(pillRect, 9.5f * d, 9.5f * d, thumbPaint);
             }
 
             @Override public int getIntrinsicWidth() { return dp(context, 28); }
-            @Override public int getIntrinsicHeight() { return dp(context, 28); }
+            @Override public int getIntrinsicHeight() { return dp(context, 24); }
             @Override public void setAlpha(int alpha) { thumbPaint.setAlpha(alpha); }
             @Override public void setColorFilter(ColorFilter colorFilter) {}
             @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }

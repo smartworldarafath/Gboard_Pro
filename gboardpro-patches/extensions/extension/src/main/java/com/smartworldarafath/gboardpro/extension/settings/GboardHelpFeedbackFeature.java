@@ -119,23 +119,23 @@ public final class GboardHelpFeedbackFeature implements GboardPatchesSettingsCon
         LinearLayout detailsCard = createGlassCard(activity, palette);
         detailsCard.addView(createSectionLabel(activity, palette, "DETAILS"));
 
-        detailsCard.addView(createFieldLabel(activity, palette, "Name", 10));
+        detailsCard.addView(createFieldLabel(activity, palette, "Name", m3eClassic ? 6 : 10));
         final EditText nameInput = createGlassEditText(
                 activity, palette, "Enter your name", savedName, false);
         nameInput.setImeOptions(EditorInfo.IME_ACTION_NEXT);
         detailsCard.addView(m3eClassic
-                ? wrapM3EInputRow(activity, palette, nameInput, 0, false)
+                ? wrapM3EInputRow(activity, palette, nameInput, 0, false, "Name", true)
                 : nameInput);
 
-        detailsCard.addView(createFieldLabel(activity, palette, "Device", 14));
+        detailsCard.addView(createFieldLabel(activity, palette, "Device", m3eClassic ? 10 : 14));
         final EditText deviceInput = createGlassEditText(
                 activity, palette, "Device model", defaultDevice, false);
         deviceInput.setImeOptions(EditorInfo.IME_ACTION_NEXT);
         detailsCard.addView(m3eClassic
-                ? wrapM3EInputRow(activity, palette, deviceInput, 1, false)
+                ? wrapM3EInputRow(activity, palette, deviceInput, 1, false, "Device", false)
                 : deviceInput);
 
-        detailsCard.addView(createFieldLabel(activity, palette, "Type", 16));
+        detailsCard.addView(createFieldLabel(activity, palette, "Type", m3eClassic ? 10 : 16));
         final int[] selectedIndex = new int[]{0};
         final LinearLayout[] chipRows = new LinearLayout[CATEGORIES.length];
         final View[] radioDots = new View[CATEGORIES.length];
@@ -145,7 +145,7 @@ public final class GboardHelpFeedbackFeature implements GboardPatchesSettingsCon
         categoryList.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams catParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        catParams.topMargin = GboardM3Helper.dp(activity, 8);
+        catParams.topMargin = GboardM3Helper.dp(activity, m3eClassic ? 4 : 8);
         categoryList.setLayoutParams(catParams);
 
         for (int i = 0; i < CATEGORIES.length; i++) {
@@ -155,13 +155,13 @@ public final class GboardHelpFeedbackFeature implements GboardPatchesSettingsCon
             optionRow.setGravity(Gravity.CENTER_VERTICAL);
             optionRow.setPadding(
                     GboardM3Helper.dp(activity, m3eClassic ? 12 : 14),
-                    GboardM3Helper.dp(activity, m3eClassic ? 10 : 12),
+                    GboardM3Helper.dp(activity, m3eClassic ? 8 : 12),
                     GboardM3Helper.dp(activity, 14),
-                    GboardM3Helper.dp(activity, m3eClassic ? 10 : 12));
+                    GboardM3Helper.dp(activity, m3eClassic ? 8 : 12));
             LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             if (i > 0) {
-                rowParams.topMargin = GboardM3Helper.dp(activity, 8);
+                rowParams.topMargin = GboardM3Helper.dp(activity, m3eClassic ? 6 : 8);
             }
             optionRow.setLayoutParams(rowParams);
             optionRow.setClickable(true);
@@ -209,7 +209,7 @@ public final class GboardHelpFeedbackFeature implements GboardPatchesSettingsCon
 
         LinearLayout.LayoutParams detailsParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        detailsParams.bottomMargin = GboardM3Helper.dp(activity, 14);
+        detailsParams.bottomMargin = GboardM3Helper.dp(activity, m3eClassic ? 10 : 14);
         root.addView(detailsCard, detailsParams);
 
         // Card 2: Message Box
@@ -217,20 +217,20 @@ public final class GboardHelpFeedbackFeature implements GboardPatchesSettingsCon
         messageCard.addView(createSectionLabel(activity, palette, "MESSAGE"));
         final EditText messageInput = createGlassEditText(
                 activity, palette, "Write message .....", "", true);
-        messageInput.setMinLines(5);
+        messageInput.setMinLines(m3eClassic ? 3 : 5);
         messageInput.setMaxLines(10);
         if (m3eClassic) {
             messageInput.setFilters(new InputFilter[]{new InputFilter.LengthFilter(500)});
-            LinearLayout msgWrapper = wrapM3EInputRow(activity, palette, messageInput, 5, true);
+            LinearLayout msgWrapper = wrapM3EInputRow(activity, palette, messageInput, 5, true, null, false);
             LinearLayout.LayoutParams msgWrapLp = (LinearLayout.LayoutParams) msgWrapper.getLayoutParams();
-            msgWrapLp.topMargin = GboardM3Helper.dp(activity, 10);
+            msgWrapLp.topMargin = GboardM3Helper.dp(activity, 8);
             messageCard.addView(msgWrapper, msgWrapLp);
 
             View bottomAccentLine = new View(activity);
             bottomAccentLine.setBackgroundColor(GboardM3Helper.blendAlpha(palette.accent, 0.35f));
             LinearLayout.LayoutParams lineLp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, GboardM3Helper.dp(activity, 1));
-            lineLp.topMargin = GboardM3Helper.dp(activity, 10);
+            lineLp.topMargin = GboardM3Helper.dp(activity, 8);
             messageCard.addView(bottomAccentLine, lineLp);
 
             final TextView counterView = new TextView(activity);
@@ -240,7 +240,7 @@ public final class GboardHelpFeedbackFeature implements GboardPatchesSettingsCon
             counterView.setGravity(Gravity.END);
             LinearLayout.LayoutParams cntLp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            cntLp.topMargin = GboardM3Helper.dp(activity, 6);
+            cntLp.topMargin = GboardM3Helper.dp(activity, 4);
             messageCard.addView(counterView, cntLp);
 
             messageInput.addTextChangedListener(new TextWatcher() {
@@ -262,7 +262,7 @@ public final class GboardHelpFeedbackFeature implements GboardPatchesSettingsCon
 
         LinearLayout.LayoutParams messageCardParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        messageCardParams.bottomMargin = GboardM3Helper.dp(activity, 20);
+        messageCardParams.bottomMargin = GboardM3Helper.dp(activity, m3eClassic ? 12 : 20);
         root.addView(messageCard, messageCardParams);
 
         // Submit Button (Nothing Red / Glassmorphism Accent / 3D Liquid Glass Pill / Material 3 Expressive Pill)
@@ -480,6 +480,20 @@ public final class GboardHelpFeedbackFeature implements GboardPatchesSettingsCon
             chipRows[i].setBackground(rowBg);
 
             if (m3eClassic) {
+                View typeBadge = chipRows[i].getChildCount() > 0 ? chipRows[i].getChildAt(0) : null;
+                if (typeBadge != null) {
+                    if (selected) {
+                        GradientDrawable selBadgeBg = new GradientDrawable();
+                        selBadgeBg.setShape(GradientDrawable.OVAL);
+                        selBadgeBg.setColor(GboardM3Helper.blendAlpha(palette.accent, 0.24f));
+                        typeBadge.setBackground(selBadgeBg);
+                        typeBadge.setTag(Boolean.TRUE);
+                    } else {
+                        typeBadge.setBackground(GboardM3Helper.createM3ETonalCircleDrawable(context, palette));
+                        typeBadge.setTag(Boolean.FALSE);
+                    }
+                    typeBadge.invalidate();
+                }
                 if (selected) {
                     GradientDrawable outer = new GradientDrawable();
                     outer.setShape(GradientDrawable.OVAL);
@@ -553,7 +567,8 @@ public final class GboardHelpFeedbackFeature implements GboardPatchesSettingsCon
     }
 
     private static LinearLayout wrapM3EInputRow(
-            Context context, GboardM3Helper.Palette palette, EditText edit, int iconKind, boolean alignTop) {
+            final Context context, final GboardM3Helper.Palette palette,
+            final EditText edit, int iconKind, boolean alignTop, String inlineLabel, boolean showClearBtn) {
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(alignTop ? (Gravity.TOP | Gravity.START) : Gravity.CENTER_VERTICAL);
@@ -563,32 +578,67 @@ public final class GboardHelpFeedbackFeature implements GboardPatchesSettingsCon
         row.setBackground(bg);
         row.setPadding(
                 GboardM3Helper.dp(context, 12),
-                GboardM3Helper.dp(context, alignTop ? 10 : 6),
+                GboardM3Helper.dp(context, alignTop ? 8 : 5),
                 GboardM3Helper.dp(context, 12),
-                GboardM3Helper.dp(context, alignTop ? 10 : 6));
+                GboardM3Helper.dp(context, alignTop ? 8 : 5));
         row.setLayoutParams(new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         View badge = createM3EBadgeView(context, palette, iconKind);
         LinearLayout.LayoutParams bLp = (LinearLayout.LayoutParams) badge.getLayoutParams();
-        bLp.rightMargin = GboardM3Helper.dp(context, 10);
+        bLp.rightMargin = GboardM3Helper.dp(context, 12);
         if (alignTop) {
             bLp.topMargin = GboardM3Helper.dp(context, 2);
         }
         row.addView(badge);
 
         edit.setBackground(null);
-        edit.setPadding(0, GboardM3Helper.dp(context, 6), 0, GboardM3Helper.dp(context, 6));
-        edit.setLayoutParams(new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        row.addView(edit);
+        if (inlineLabel != null && !inlineLabel.isEmpty()) {
+            LinearLayout fieldCol = new LinearLayout(context);
+            fieldCol.setOrientation(LinearLayout.VERTICAL);
+            fieldCol.setLayoutParams(new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            TextView lbl = new TextView(context);
+            lbl.setText(inlineLabel);
+            lbl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+            lbl.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            lbl.setTextColor(palette.accent);
+            fieldCol.addView(lbl);
+
+            edit.setPadding(0, GboardM3Helper.dp(context, 2), 0, GboardM3Helper.dp(context, 2));
+            edit.setLayoutParams(new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            fieldCol.addView(edit);
+            row.addView(fieldCol);
+        } else {
+            edit.setPadding(0, GboardM3Helper.dp(context, 6), 0, GboardM3Helper.dp(context, 6));
+            edit.setLayoutParams(new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            row.addView(edit);
+        }
+
+        if (showClearBtn) {
+            TextView clearBtn = new TextView(context);
+            clearBtn.setText("\u00d7");
+            clearBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f);
+            clearBtn.setTextColor(palette.textSecondary);
+            clearBtn.setGravity(Gravity.CENTER);
+            clearBtn.setClickable(true);
+            clearBtn.setFocusable(true);
+            clearBtn.setBackground(GboardM3Helper.createClickableCardDrawable(
+                    Color.TRANSPARENT, Color.TRANSPARENT, palette.ripple, GboardM3Helper.dp(context, 999)));
+            int btnPx = GboardM3Helper.dp(context, 32);
+            clearBtn.setLayoutParams(new LinearLayout.LayoutParams(btnPx, btnPx));
+            clearBtn.setOnClickListener(v -> edit.setText(""));
+            row.addView(clearBtn);
+        }
         return row;
     }
 
     private static View createM3EBadgeView(
             final Context context, final GboardM3Helper.Palette palette, final int kind) {
         final float u = context.getResources().getDisplayMetrics().density;
-        final int tint = (kind == 0 || kind == 1) ? palette.accent : palette.textPrimary;
         View badge = new View(context) {
             private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
             private final Path path = new Path();
@@ -604,7 +654,8 @@ public final class GboardHelpFeedbackFeature implements GboardPatchesSettingsCon
                 super.onDraw(canvas);
                 float cx = getWidth() / 2f;
                 float cy = getHeight() / 2f;
-                paint.setColor(tint);
+                boolean sel = Boolean.TRUE.equals(getTag());
+                paint.setColor((kind == 0 || kind == 1 || sel) ? palette.accent : palette.textPrimary);
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(1.55f * u);
                 switch (kind) {
