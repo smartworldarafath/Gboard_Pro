@@ -3618,7 +3618,7 @@ public final class GboardKeyboardLiquidGlassRuntime {
             Rect b = getBounds();
             if (b.width() <= 0 || b.height() <= 0) return;
             float d = ctx.getResources().getDisplayMetrics().density;
-            float r = 22f * d;
+            float r = 24f * d;
             rect.set(b.left, b.top, b.right, b.bottom);
 
             shapePath.reset();
@@ -3626,10 +3626,19 @@ public final class GboardKeyboardLiquidGlassRuntime {
             fillPaint.setColor(computeGlassmorphismSurfaceTint(palette, richFallback));
             canvas.drawPath(shapePath, fillPaint);
 
-            rimPaint.setStrokeWidth(1.0f * d);
-            rimPaint.setColor(palette.isNight ? 0x1EFFFFFF : 0x70FFFFFF);
-            canvas.drawLine(rect.left + r * 0.45f, rect.top + 0.5f * d,
-                    rect.right - r * 0.45f, rect.top + 0.5f * d, rimPaint);
+            float sw = 1.0f * d;
+            float half = sw * 0.5f;
+            rimPaint.setStrokeWidth(sw);
+            rimPaint.setShader(new LinearGradient(
+                    rect.left, rect.top, rect.left, rect.top + 56f * d,
+                    palette.isNight
+                            ? new int[]{0x3CFFFFFF, 0x16FFFFFF, 0x00FFFFFF}
+                            : new int[]{0x90FFFFFF, 0x38FFFFFF, 0x00FFFFFF},
+                    new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
+            RectF rimBounds = new RectF(rect.left + half, rect.top + half, rect.right - half, rect.bottom);
+            shapePath.reset();
+            shapePath.addRoundRect(rimBounds, new float[]{r, r, r, r, 0f, 0f, 0f, 0f}, Path.Direction.CW);
+            canvas.drawPath(shapePath, rimPaint);
         }
 
         @Override public void setAlpha(int alpha) { fillPaint.setAlpha(alpha); }
@@ -3683,9 +3692,9 @@ public final class GboardKeyboardLiquidGlassRuntime {
             Rect b = getBounds();
             if (b.width() <= 0 || b.height() <= 0) return;
             float d = ctx.getResources().getDisplayMetrics().density;
-            float insetX = 2.4f * d;
-            float insetTop = 1.4f * d;
-            float insetBot = 2.6f * d;
+            float insetX = isSpace ? (2.0f * d) : (isAccentMod ? (1.4f * d) : (1.7f * d));
+            float insetTop = isSpace ? (1.0f * d) : (isAccentMod ? (0.8f * d) : (0.5f * d));
+            float insetBot = isSpace ? (2.0f * d) : (isAccentMod ? (1.9f * d) : (2.1f * d));
             rect.set(b.left + insetX, b.top + insetTop, b.right - insetX, b.bottom - insetBot);
             if (rect.width() <= 4f || rect.height() <= 4f) return;
 
@@ -3700,8 +3709,8 @@ public final class GboardKeyboardLiquidGlassRuntime {
 
             if (night) {
                 if (isAccentMod) {
-                    int forestSage = GboardM3Helper.blendColor(0xFF314E2A, rawAccent, 0.12f);
-                    float aTop = isAction ? (pressed ? 0.88f : 0.78f) : (pressed ? 0.84f : 0.74f);
+                    int forestSage = GboardM3Helper.blendColor(0xFF2D4B28, rawAccent, 0.10f);
+                    float aTop = pressed ? 0.84f : (isAction ? 0.72f : 0.68f);
                     float aMid = Math.max(0.45f, aTop - 0.08f);
                     float aBot = Math.max(0.50f, aTop - 0.04f);
                     bodyColors = new int[]{
@@ -3709,17 +3718,17 @@ public final class GboardKeyboardLiquidGlassRuntime {
                             GboardM3Helper.blendAlpha(forestSage, aMid),
                             GboardM3Helper.blendAlpha(forestSage, aBot)
                     };
-                    rimColors = new int[]{0x4ED2E6C8, 0x2CFFFFFF, 0x3ED2E6C8};
+                    rimColors = new int[]{0x64D6ECC4, 0x22C4DCBA, 0x0CFFFFFF, 0x1EC4DCBA, 0x3EC8E0B8};
                 } else {
                     bodyColors = pressed
-                            ? new int[]{0x4EFFFFFF, 0x3CFFFFFF, 0x46FFFFFF}
-                            : new int[]{0x30FFFFFF, 0x22FFFFFF, 0x29FFFFFF};
-                    rimColors = new int[]{0x62FFFFFF, 0x3EFFFFFF, 0x54FFFFFF};
+                            ? new int[]{0x48DCE2D8, 0x34D0D8CC, 0x3ED6DDD2}
+                            : new int[]{0x28DCE2D8, 0x1AD0D8CC, 0x20D6DDD2};
+                    rimColors = new int[]{0x68FFFFFF, 0x24FFFFFF, 0x0EFFFFFF, 0x20FFFFFF, 0x44FFFFFF};
                 }
             } else {
                 if (isAccentMod) {
                     int lightSage = GboardM3Helper.blendColor(0xFFA2C49C, rawAccent, 0.14f);
-                    float aTop = isAction ? (pressed ? 0.86f : 0.74f) : (pressed ? 0.80f : 0.68f);
+                    float aTop = pressed ? 0.82f : (isAction ? 0.70f : 0.64f);
                     float aMid = Math.max(0.40f, aTop - 0.08f);
                     float aBot = Math.max(0.44f, aTop - 0.04f);
                     bodyColors = new int[]{
@@ -3727,27 +3736,28 @@ public final class GboardKeyboardLiquidGlassRuntime {
                             GboardM3Helper.blendAlpha(lightSage, aMid),
                             GboardM3Helper.blendAlpha(lightSage, aBot)
                     };
-                    rimColors = new int[]{0xC8FFFFFF, 0x54FFFFFF, 0xA8FFFFFF};
+                    rimColors = new int[]{0xD8FFFFFF, 0x54FFFFFF, 0x24FFFFFF, 0x48FFFFFF, 0xA8FFFFFF};
                 } else {
                     bodyColors = pressed
-                            ? new int[]{0xB8FFFFFF, 0x98FFFFFF, 0xACFFFFFF}
-                            : new int[]{0x8AFFFFFF, 0x6EFFFFFF, 0x7EFFFFFF};
-                    rimColors = new int[]{0xE8FFFFFF, 0x98FFFFFF, 0xCCFFFFFF};
+                            ? new int[]{0xA8FFFFFF, 0x8CFFFFFF, 0x9CFFFFFF}
+                            : new int[]{0x7AFFFFFF, 0x5EFFFFFF, 0x6CFFFFFF};
+                    rimColors = new int[]{0xE8FFFFFF, 0x68FFFFFF, 0x2CFFFFFF, 0x58FFFFFF, 0xC4FFFFFF};
                 }
             }
 
+            float cx = rect.centerX();
             fillPaint.setShader(new LinearGradient(
-                    rect.left, rect.top, rect.right, rect.bottom,
+                    cx, rect.top, cx, rect.bottom,
                     bodyColors, new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
             canvas.drawRoundRect(rect, radius, radius, fillPaint);
 
-            float sw = 1.15f * d;
+            float sw = 0.85f * d;
             rimPaint.setStrokeWidth(sw);
-            rimPaint.setShader(new LinearGradient(
-                    rect.left, rect.top, rect.right, rect.bottom,
-                    rimColors, new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
             rimRect.set(rect.left + sw * 0.5f, rect.top + sw * 0.5f,
                     rect.right - sw * 0.5f, rect.bottom - sw * 0.5f);
+            rimPaint.setShader(new LinearGradient(
+                    cx, rimRect.top, cx, rimRect.bottom,
+                    rimColors, new float[]{0f, 0.22f, 0.50f, 0.78f, 1f}, Shader.TileMode.CLAMP));
             canvas.drawRoundRect(rimRect, radius, radius, rimPaint);
         }
 
@@ -3802,12 +3812,16 @@ public final class GboardKeyboardLiquidGlassRuntime {
             boolean night = palette != null && palette.isNight;
             int rawAccent = palette != null ? palette.accent : (night ? 0xFF9BE800 : 0xFF4F8A10);
             int baseColor = night
-                    ? GboardM3Helper.blendColor(0xFF2F4C28, rawAccent, 0.12f)
+                    ? GboardM3Helper.blendColor(0xFF2B4826, rawAccent, 0.10f)
                     : GboardM3Helper.blendColor(0xFFA2C49C, rawAccent, 0.14f);
-            float alpha = night ? (pressed ? 0.90f : 0.80f) : (pressed ? 0.84f : 0.72f);
+            float alpha = night ? (pressed ? 0.88f : 0.78f) : (pressed ? 0.82f : 0.70f);
             fillPaint.setColor(GboardM3Helper.blendAlpha(baseColor, alpha));
-            rimPaint.setStrokeWidth(0.85f * d);
-            rimPaint.setColor(night ? 0x36C8DEC0 : 0x90FFFFFF);
+            rimPaint.setStrokeWidth(0.75f * d);
+            rimPaint.setShader(new LinearGradient(
+                    cx, b.top, cx, b.bottom,
+                    night ? new int[]{0x2AD4E8C4, 0x06FFFFFF, 0x18C4DCBA}
+                          : new int[]{0x88FFFFFF, 0x24FFFFFF, 0x54FFFFFF},
+                    new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
 
             if (squircle) {
                 float side = Math.min(b.width(), b.height()) - 5.2f * d;
@@ -3887,20 +3901,26 @@ public final class GboardKeyboardLiquidGlassRuntime {
             float r = rect.height() * 0.5f;
             boolean night = palette != null && palette.isNight;
 
+            float cx = rect.centerX();
             fillPaint.setShader(new LinearGradient(
-                    rect.left, rect.top, rect.right, rect.bottom,
-                    night ? (pressed ? new int[]{0x4CFFFFFF, 0x3AFFFFFF} : new int[]{0x2EFFFFFF, 0x1EFFFFFF})
-                          : (pressed ? new int[]{0xB8FFFFFF, 0x98FFFFFF} : new int[]{0x8AFFFFFF, 0x6EFFFFFF}),
-                    null, Shader.TileMode.CLAMP));
+                    cx, rect.top, cx, rect.bottom,
+                    night ? (pressed ? new int[]{0x46DCE2D8, 0x32D0D8CC, 0x3CD6DDD2}
+                                     : new int[]{0x26DCE2D8, 0x18D0D8CC, 0x1ED6DDD2})
+                          : (pressed ? new int[]{0xA8FFFFFF, 0x8CFFFFFF, 0x9CFFFFFF}
+                                     : new int[]{0x7AFFFFFF, 0x5EFFFFFF, 0x6CFFFFFF}),
+                    new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
             canvas.drawRoundRect(rect, r, r, fillPaint);
 
-            rimPaint.setStrokeWidth(1.15f * d);
+            float sw = 0.85f * d;
+            rimPaint.setStrokeWidth(sw);
+            RectF rimR = new RectF(rect.left + sw * 0.5f, rect.top + sw * 0.5f,
+                    rect.right - sw * 0.5f, rect.bottom - sw * 0.5f);
             rimPaint.setShader(new LinearGradient(
-                    rect.left, rect.top, rect.right, rect.bottom,
-                    night ? new int[]{0x62FFFFFF, 0x42FFFFFF, 0x56FFFFFF}
-                          : new int[]{0xE8FFFFFF, 0x98FFFFFF, 0xCCFFFFFF},
-                    new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
-            canvas.drawRoundRect(rect, r, r, rimPaint);
+                    cx, rimR.top, cx, rimR.bottom,
+                    night ? new int[]{0x66FFFFFF, 0x24FFFFFF, 0x0EFFFFFF, 0x20FFFFFF, 0x44FFFFFF}
+                          : new int[]{0xE8FFFFFF, 0x68FFFFFF, 0x2CFFFFFF, 0x58FFFFFF, 0xC4FFFFFF},
+                    new float[]{0f, 0.22f, 0.50f, 0.78f, 1f}, Shader.TileMode.CLAMP));
+            canvas.drawRoundRect(rimR, r, r, rimPaint);
         }
 
         @Override public void setAlpha(int alpha) {}
@@ -3966,16 +3986,26 @@ public final class GboardKeyboardLiquidGlassRuntime {
                 fillPaint.setColor(GboardM3Helper.blendAlpha(sage, pressed ? 0.74f : 0.56f));
                 canvas.drawRoundRect(rect, r, r, fillPaint);
             } else {
+                float cx = rect.centerX();
                 fillPaint.setShader(new LinearGradient(
-                        rect.left, rect.top, rect.right, rect.bottom,
-                        night ? (pressed ? new int[]{0x46FFFFFF, 0x32FFFFFF}
-                                         : (hasStrongBorder ? new int[]{0x1EFFFFFF, 0x14FFFFFF} : new int[]{0x22FFFFFF, 0x15FFFFFF}))
-                              : (pressed ? new int[]{0xB8FFFFFF, 0x98FFFFFF} : new int[]{0x84FFFFFF, 0x66FFFFFF}),
-                        null, Shader.TileMode.CLAMP));
+                        cx, rect.top, cx, rect.bottom,
+                        night ? (pressed ? new int[]{0x46DCE2D8, 0x32D0D8CC, 0x3CD6DDD2}
+                                         : new int[]{0x26DCE2D8, 0x18D0D8CC, 0x1ED6DDD2})
+                              : (pressed ? new int[]{0xA8FFFFFF, 0x8CFFFFFF, 0x9CFFFFFF}
+                                         : new int[]{0x7AFFFFFF, 0x5EFFFFFF, 0x6CFFFFFF}),
+                        new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
                 canvas.drawRoundRect(rect, r, r, fillPaint);
-                rimPaint.setStrokeWidth((hasStrongBorder ? 1.15f : 1.0f) * d);
-                rimPaint.setColor(night ? (hasStrongBorder ? 0x78FFFFFF : 0x5EFFFFFF) : 0xDCFFFFFF);
-                canvas.drawRoundRect(rect, r, r, rimPaint);
+                float sw = 0.85f * d;
+                rimPaint.setStrokeWidth(sw);
+                RectF rimR = new RectF(rect.left + sw * 0.5f, rect.top + sw * 0.5f,
+                        rect.right - sw * 0.5f, rect.bottom - sw * 0.5f);
+                rimPaint.setShader(new LinearGradient(
+                        cx, rimR.top, cx, rimR.bottom,
+                        night ? new int[]{hasStrongBorder ? 0x78FFFFFF : 0x66FFFFFF,
+                                          0x24FFFFFF, 0x0EFFFFFF, 0x20FFFFFF, 0x44FFFFFF}
+                              : new int[]{0xE8FFFFFF, 0x68FFFFFF, 0x2CFFFFFF, 0x58FFFFFF, 0xC4FFFFFF},
+                        new float[]{0f, 0.22f, 0.50f, 0.78f, 1f}, Shader.TileMode.CLAMP));
+                canvas.drawRoundRect(rimR, r, r, rimPaint);
             }
         }
 
