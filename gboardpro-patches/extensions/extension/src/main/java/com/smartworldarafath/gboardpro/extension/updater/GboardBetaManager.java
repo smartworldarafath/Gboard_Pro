@@ -351,17 +351,17 @@ public final class GboardBetaManager {
 
     private static BetaBuildInfo fetchRemoteBetaApkStatic() throws Exception {
         try {
-            String json = fetchHttpText(GITHUB_RELEASES_LIST_API, "application/vnd.github.v3+json");
-            return parseBetaBuildFromApiJson(json);
-        } catch (Throwable apiErr) {
-            Log.w(TAG, "GitHub REST API beta check failed, falling back to web releases: " + apiErr.getMessage());
+            return fetchRemoteBetaApkFromWebHtml();
+        } catch (Throwable webErr) {
+            Log.w(TAG, "GitHub web beta check failed, falling back to REST API: " + webErr.getMessage());
             try {
-                return fetchRemoteBetaApkFromWebHtml();
-            } catch (Throwable webErr) {
-                if (apiErr instanceof Exception e) {
+                String json = fetchHttpText(GITHUB_RELEASES_LIST_API, "application/vnd.github.v3+json");
+                return parseBetaBuildFromApiJson(json);
+            } catch (Throwable apiErr) {
+                if (webErr instanceof Exception e) {
                     throw e;
                 }
-                throw new Exception(webErr.getMessage() != null ? webErr.getMessage() : "Unable to check beta builds");
+                throw new Exception(apiErr.getMessage() != null ? apiErr.getMessage() : "Unable to check beta builds");
             }
         }
     }
